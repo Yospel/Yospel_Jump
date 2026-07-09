@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Yospel Jump</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{background:#1a1a2e;display:flex;justify-content:center;align-items:center;min-height:100vh;font-family:Arial,sans-serif;touch-action:none;overflow:hidden;padding:8px}
+        #gameContainer{background:#16213e;border-radius:16px;padding:16px;box-shadow:0 0 20px rgba(0,150,255,0.15);position:relative}
+        canvas{display:block;background:#0f3460;border-radius:10px;width:360px;height:600px;max-width:100%;height:auto;aspect-ratio:360/600;box-shadow:inset 0 0 15px rgba(0,0,0,0.4)}
+        #controls{display:none;justify-content:space-between;margin-top:12px;gap:10px}
+        .ctrl-btn{flex:1;padding:16px 0;font-size:24px;font-weight:bold;border:none;border-radius:12px;background:#e94560;color:#fff;cursor:pointer;box-shadow:0 4px 0 #a02040;user-select:none;min-height:50px;touch-action:manipulation}
+        .ctrl-btn:active{transform:translateY(3px);box-shadow:0 1px 0 #a02040}
+        .ctrl-btn.left{background:#533483;box-shadow:0 4px 0 #2d1b4e}
+        .ctrl-btn.right{background:#0f3460;box-shadow:0 4px 0 #091c33}
+        #score{color:#eee;text-align:center;margin-top:8px;font-size:14px;display:none}
+        #score span{color:#f5c842;font-weight:bold;font-size:18px}
+        #lobby{position:absolute;top:16px;left:16px;right:16px;bottom:16px;background:rgba(10,10,42,0.92);border-radius:10px;display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:10;border:1px solid rgba(79,195,247,0.1);padding:16px}
+        #lobby.hidden{opacity:0;pointer-events:none}
+        #lobby h1{font-size:34px;font-weight:900;background:linear-gradient(135deg,#ffd54f,#ff6b35);-webkit-background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:2px;position:absolute;top:20px}
+        #lobby .announce-box{position:absolute;top:65px;left:10px;right:10px;background:rgba(255,215,0,0.08);border:1px solid rgba(255,215,0,0.15);border-radius:8px;padding:6px 10px;text-align:center;color:#ffd54f;font-size:12px;min-height:20px;max-height:40px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        #lobby .announce-box.empty{color:rgba(255,255,255,0.1);border-color:rgba(255,255,255,0.03)}
+        #playBtn{padding:14px 40px;font-size:20px;font-weight:bold;border:none;border-radius:30px;background:linear-gradient(135deg,#e94560,#c23152);color:#fff;cursor:pointer;margin-top:50px;text-transform:uppercase;letter-spacing:1px;box-shadow:0 4px 20px rgba(233,69,96,0.25);touch-action:manipulation}
+        #playBtn:active{transform:scale(0.95)}
+        #lobby .bottom-btns{position:absolute;bottom:20px;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;z-index:20}
+        #lobby .bottom-btns button{padding:6px 12px;font-size:11px;font-weight:bold;border:none;border-radius:20px;background:rgba(255,255,255,0.06);color:rgba(255,255,255,0.5);cursor:pointer;border:1px solid rgba(255,255,255,0.03);touch-action:manipulation}
+        #lobby .bottom-btns button:active{transform:scale(0.95)}
+        #lobby .bottom-btns .bp-btn{background:linear-gradient(135deg,#7c4dff,#536dfe);color:#fff;border-color:rgba(124,77,255,0.2)}
+        #lobby .bottom-btns .top-btn{background:linear-gradient(135deg,#ff6f00,#f57c00);color:#fff;border-color:rgba(255,111,0,0.2)}
+        #lobby .bottom-btns .code-btn{background:linear-gradient(135deg,#00c853,#00e676);color:#fff;border-color:rgba(0,200,83,0.2)}
+        #lobby .preview{width:30px;height:30px;background:linear-gradient(135deg,#ffd54f,#ffb300);border-radius:6px;animation:bounce 0.8s ease infinite;margin-top:15px}
+        @keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
+        #lobby .version{color:rgba(255,255,255,0.08);font-size:10px;position:absolute;bottom:68px;right:20px}
+        #controls.show{display:flex}
+        #score.show{display:block}
+        #gameOverMenu{position:absolute;top:16px;left:16px;right:16px;bottom:16px;background:rgba(0,0,0,0.8);border-radius:10px;display:none;flex-direction:column;justify-content:center;align-items:center;z-index:5;border:1px solid rgba(233,69,96,0.15)}
+        #gameOverMenu.show{display:flex}
+        #gameOverMenu .title{font-size:28px;font-weight:900;color:#e94560}
+        #gameOverMenu .final-score{color:#ffd54f;font-size:16px;margin:6px 0 16px}
+        #gameOverMenu .final-score span{font-size:24px;font-weight:bold}
+        .gameover-btn{padding:10px 32px;font-size:14px;font-weight:bold;border:none;border-radius:30px;color:#fff;cursor:pointer;text-transform:uppercase;margin:4px 0;width:170px;touch-action:manipulation}
+        .gameover-btn:active{transform:scale(0.95)}
+        .gameover-btn.replay{background:linear-gradient(135deg,#4fc3f7,#0288d1)}
+        .gameover-btn.lobby{background:linear-gradient(135deg,#533483,#2d1b4e)}
+        #profileMenu,#skinsMenu,#bpMenu,#topMenu,#adminMenu,#codesMenu{position:absolute;top:16px;left:16px;right:16px;bottom:16px;background:rgba(10,10,42,0.95);border-radius:10px;display:none;flex-direction:column;align-items:center;z-index:15;border:1px solid rgba(79,195,247,0.08);padding:20px 16px;overflow-y:auto}
+        #profileMenu.show,#skinsMenu.show,#bpMenu.show,#topMenu.show,#adminMenu.show,#codesMenu.show{display:flex}
+        .close-btn{position:absolute;top:10px;right:14px;font-size:22px;color:rgba(255,255,255,0.25);cursor:pointer;background:none;border:none;touch-action:manipulation}
+        #profileMenu h2,#skinsMenu h2,#bpMenu h2,#topMenu h2,#adminMenu h2,#codesMenu h2{color:#fff;font-size:20px;margin:6px 0 12px}
+        #codesMenu .code-input-wrap{width:100%;max-width:280px;display:flex;gap:8px;margin-bottom:10px}
+        #codesMenu .code-input-wrap input{flex:1;padding:10px 14px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:rgba(255,255,255,0.03);color:#fff;font-size:14px;outline:none;text-transform:uppercase;letter-spacing:2px}
+        #codesMenu .code-input-wrap input:focus{border-color:rgba(0,200,83,0.3)}
+        #codesMenu .code-input-wrap .code-btn{padding:10px 20px;border-radius:8px;border:none;background:linear-gradient(135deg,#00c853,#00e676);color:#fff;font-weight:bold;font-size:14px;cursor:pointer;touch-action:manipulation}
+        #codesMenu .code-input-wrap .code-btn:active{transform:scale(0.95)}
+        #codesMenu .code-result{padding:10px;border-radius:8px;background:rgba(0,0,0,0.3);color:rgba(255,255,255,0.6);font-size:13px;text-align:center;width:100%;max-width:280px;min-height:50px}
+        #codesMenu .code-result.success{color:#4caf50}
+        #codesMenu .code-result.error{color:#e94560}
+        #codesMenu .code-result.info{color:#4fc3f7}
+        #codesMenu .code-list{width:100%;max-width:280px;margin-top:8px;max-height:200px;overflow-y:auto}
+        #codesMenu .code-list .code-item{display:flex;justify-content:space-between;padding:4px 8px;border-bottom:1px solid rgba(255,255,255,0.03);color:rgba(255,255,255,0.2);font-size:11px;font-family:monospace}
+        #codesMenu .code-list .code-item .used{color:#4caf50}
+        #topMenu .top-list{width:100%;max-width:280px;display:flex;flex-direction:column;gap:6px}
+        #topMenu .top-item{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.04)}
+        #topMenu .top-item .place{font-size:18px;font-weight:bold;color:rgba(255,255,255,0.2);width:30px;text-align:center}
+        #topMenu .top-item .place.gold{color:#ffd54f}
+        #topMenu .top-item .place.silver{color:#bdbdbd}
+        #topMenu .top-item .place.bronze{color:#ff8a65}
+        #topMenu .top-item .info{flex:1}
+        #topMenu .top-item .info .name{color:#fff;font-size:14px;font-weight:bold}
+        #topMenu .top-item .info .score{color:rgba(255,255,255,0.3);font-size:12px}
+        #topMenu .top-item .info .score span{color:#ffd54f;font-weight:bold}
+        #topMenu .top-empty{color:rgba(255,255,255,0.2);font-size:14px;text-align:center;padding:20px 0}
+        #profileMenu .nick-section{width:100%;max-width:240px;margin-bottom:10px}
+        #profileMenu .nick-section .label{color:rgba(255,255,255,0.35);font-size:11px;text-align:center;margin-bottom:4px}
+        #profileMenu .nick-section .nick-display{color:#fff;font-size:20px;font-weight:bold;text-align:center;padding:8px;background:rgba(255,255,255,0.05);border-radius:8px;border:1px solid rgba(255,255,255,0.06)}
+        #profileMenu .nick-section .nick-display .admin-tag{font-size:12px;background:rgba(255,215,0,0.15);color:#ffd54f;padding:2px 8px;border-radius:10px;margin-left:6px}
+        #profileMenu .stat{color:rgba(255,255,255,0.6);font-size:14px;margin:3px 0}
+        #profileMenu .stat span{color:#ffd54f;font-weight:bold;font-size:18px}
+        #skinsMenu .skin-list{width:100%;max-width:260px;display:flex;flex-direction:column;gap:6px}
+        #skinsMenu .skin-item{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.04);cursor:pointer;touch-action:manipulation}
+        #skinsMenu .skin-item.active{border-color:#ffd54f;background:rgba(255,215,0,0.04)}
+        #skinsMenu .skin-item.locked{opacity:0.4;cursor:not-allowed}
+        #skinsMenu .skin-item .color-box{width:24px;height:24px;border-radius:4px;flex-shrink:0;font-size:20px;text-align:center;line-height:24px}
+        #skinsMenu .skin-item .info{flex:1}
+        #skinsMenu .skin-item .info .name{color:#fff;font-size:13px;font-weight:bold}
+        #skinsMenu .skin-item .info .desc{color:rgba(255,255,255,0.25);font-size:10px}
+        #skinsMenu .skin-item .status{font-size:16px}
+        #bpMenu .bp-level{color:#7c4dff;font-size:18px;font-weight:bold;margin-bottom:8px}
+        #bpMenu .bp-level span{color:#ffd54f;font-size:24px}
+        #bpMenu .bp-timer{color:rgba(255,255,255,0.35);font-size:12px;margin-bottom:12px}
+        #bpMenu .bp-timer span{color:#ffd54f}
+        #bpMenu .quests{width:100%;max-width:280px;display:flex;flex-direction:column;gap:6px}
+        #bpMenu .quest-item{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.04)}
+        #bpMenu .quest-item.done{border-color:#4caf50;background:rgba(76,175,80,0.06)}
+        #bpMenu .quest-item .info{flex:1}
+        #bpMenu .quest-item .info .name{color:#fff;font-size:13px}
+        #bpMenu .quest-item .info .progress{color:rgba(255,255,255,0.3);font-size:11px}
+        #bpMenu .quest-item .status{font-size:16px}
+        #bpMenu .bp-reward{margin-top:10px;padding:8px 16px;border-radius:8px;background:rgba(124,77,255,0.1);border:1px solid rgba(124,77,255,0.1);color:#fff;font-size:13px;text-align:center}
+        #bpMenu .bp-reward span{color:#ffd54f;font-weight:bold}
+        #adminMenu .admin-cmd{width:100%;max-width:280px;margin-bottom:10px}
+        #adminMenu .admin-cmd label{color:rgba(255,255,255,0.4);font-size:11px;display:block;margin-bottom:4px}
+        #adminMenu .admin-cmd input{width:100%;padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:rgba(255,255,255,0.03);color:#fff;font-size:13px;outline:none;margin-bottom:4px}
+        #adminMenu .admin-cmd .cmd-btn{padding:6px 16px;border-radius:6px;border:none;background:linear-gradient(135deg,#ff6f00,#f57c00);color:#fff;font-weight:bold;font-size:12px;cursor:pointer;touch-action:manipulation}
+        #adminMenu .admin-cmd .cmd-btn:active{transform:scale(0.95)}
+        #adminMenu .admin-log{width:100%;max-width:280px;margin-top:10px;padding:10px;border-radius:8px;background:rgba(0,0,0,0.3);color:rgba(255,255,255,0.5);font-size:12px;max-height:150px;overflow-y:auto;font-family:monospace}
+        #adminMenu .admin-log .success{color:#4caf50}
+        #adminMenu .admin-log .error{color:#e94560}
+        #adminMenu .admin-log .info{color:#4fc3f7}
+        #adminMenu .admin-log .announce{color:#ffd54f;font-weight:bold}
+        @media(max-width:400px){.ctrl-btn{padding:12px 0;font-size:20px;min-height:42px}#lobby h1{font-size:26px}#lobby .announce-box{font-size:10px;top:58px;padding:4px 8px}#playBtn{padding:10px 28px;font-size:16px;margin-top:40px}#lobby .bottom-btns button{padding:5px 10px;font-size:10px}#codesMenu .code-input-wrap input{font-size:12px}#codesMenu .code-input-wrap .code-btn{font-size:12px;padding:8px 14px}}
+    </style>
+</head>
+<body>
+<div id="gameContainer">
+<canvas id="gameCanvas" width="360" height="600"></canvas>
+<div id="lobby">
+<h1>YOSPEL JUMP</h1>
+<div class="announce-box empty" id="announceBox">📢 Нет новых объявлений</div>
+<div class="preview"></div>
+<button id="playBtn">▶ Играть</button>
+<div class="version">v3.5</div>
+<div class="bottom-btns">
+<button id="skinsBtn">🎨 Скины</button>
+<button id="profileBtn">👤 Профиль</button>
+<button class="bp-btn" id="bpBtn">🎖️ BP</button>
+<button class="top-btn" id="topBtn">🏆 Топ</button>
+<button class="code-btn" id="codesBtn">🎫 Коды</button>
+<button id="adminBtn" style="display:none;">🛠️ Админ</button>
+</div>
+</div>
+
+<!-- КОДЫ -->
+<div id="codesMenu">
+<button class="close-btn" id="closeCodes">✕</button>
+<h2>🎫 Ввести код</h2>
+<div class="code-input-wrap">
+<input type="text" id="codeInput" placeholder="Введите код..." maxlength="50">
+<button class="code-btn" id="codeActivateBtn">Активировать</button>
+</div>
+<div class="code-result" id="codeResult">Введите код и нажмите активировать</div>
+<div class="code-list" id="codeList"></div>
+</div>
+
+<div id="adminMenu"><button class="close-btn" id="closeAdmin">✕</button><h2>🛠️ Админ-панель</h2>
+<div class="admin-cmd"><label>🎨 Выдать скин (@ник название)</label><input id="adminSkinInput" placeholder="@Yospel 🍊"><button class="cmd-btn" id="adminSkinBtn">Выдать</button></div>
+<div class="admin-cmd"><label>🪙 Выдать монеты (@ник количество)</label><input id="adminCoinsInput" placeholder="@Yospel 100"><button class="cmd-btn" id="adminCoinsBtn">Выдать</button></div>
+<div class="admin-cmd"><label>🏆 Выдать рекорд (@ник количество)</label><input id="adminRecordInput" placeholder="@Yospel 1000"><button class="cmd-btn" id="adminRecordBtn">Выдать</button></div>
+<div class="admin-cmd"><label>🎫 Создать код (НАЗВАНИЕ-ТИП-ЗНАЧЕНИЕ-ЛИМИТ)</label><input id="adminCodeInput" placeholder="SUMMER2025-COINS-100-5"><button class="cmd-btn" id="adminCodeBtn">Создать код</button></div>
+<div class="admin-cmd"><label>📢 Объявление (текст)</label><input id="adminAnnounceInput" placeholder="Всем привет!"><button class="cmd-btn" id="adminAnnounceBtn">Отправить</button></div>
+<div class="admin-log" id="adminLog">Готов к работе...</div></div>
+
+<div id="topMenu"><button class="close-btn" id="closeTop">✕</button><h2>🏆 Топ игроков</h2><div class="top-list" id="topList"></div></div>
+<div id="profileMenu"><button class="close-btn" id="closeProfile">✕</button><h2>👤 Профиль</h2>
+<div class="nick-section"><div class="label">📛 Твой ник</div><div class="nick-display"><span id="profileNick">Игрок</span><span class="admin-tag" id="adminTag" style="display:none;">👑 Админ</span></div></div>
+<div class="stat">🏆 <span id="profileRecord">0</span></div>
+<div class="stat">🪙 <span id="profileCoins">0</span></div>
+<div class="stat">👾 <span id="profileMonsters">0</span></div>
+<div class="stat">🎮 <span id="profileGames">0</span></div>
+<div class="stat">🎖️ BP уровень: <span id="profileBpLevel">1</span></div></div>
+<div id="skinsMenu"><button class="close-btn" id="closeSkins">✕</button><h2>🎨 Скины</h2><div class="skin-list" id="skinList"></div></div>
+<div id="bpMenu"><button class="close-btn" id="closeBP">✕</button><h2>🎖️ Battle Pass</h2><div class="bp-level">Уровень <span id="bpLevel">1</span></div><div class="bp-timer">Обновление через <span id="bpTimer">20:00</span></div><div class="quests" id="questList"></div><div class="bp-reward" id="bpReward">🎁 <span>50 монет</span></div></div>
+<div id="gameOverMenu"><div class="title">💀 Game Over</div><div class="final-score">🏆 <span id="finalScore">0</span></div><div class="final-score" style="font-size:14px;">🪙 <span id="finalCoins">0</span></div><button class="gameover-btn replay" id="replayBtn">🔄 Ещё раз</button><button class="gameover-btn lobby" id="lobbyBtn">🏠 Выйти в лобби</button></div>
+<div id="score">🏆 <span id="scoreDisplay">0</span>  🪙 <span id="coinDisplay">0</span></div>
+<div id="controls"><button class="ctrl-btn left" id="btnLeft">◄</button><button class="ctrl-btn right" id="btnRight">►</button></div>
+</div>
+<script>
+// ============================================================
+// YOSPEL JUMP v3.5 - КОДЫ БЕЗ НИКА + ANNOUNCE В ЛОББИ
+// ============================================================
+const canvas=document.getElementById('gameCanvas'),ctx=canvas.getContext('2d');
+const SKINS=[
+{id:'gold',name:'Золотой',emoji:'🟡',unlocked:true,price:0},
+{id:'fire',name:'Огненный',emoji:'🔥',unlocked:false,price:100},
+{id:'ice',name:'Ледяной',emoji:'❄️',unlocked:false,price:150},
+{id:'grass',name:'Травяной',emoji:'🌿',unlocked:false,price:200},
+{id:'magic',name:'Магический',emoji:'✨',unlocked:false,price:250},
+{id:'hell',name:'Адский',emoji:'👿',unlocked:false,price:300},
+{id:'pig',name:'Поросёнок',emoji:'🐷',unlocked:false,price:10000},
+{id:'orange',name:'Апельсин',emoji:'🍊',unlocked:false,price:0}
+];
+const QUEST_TYPES=[
+{id:'coins',name:'Собрать монет',target:20,icon:'🪙'},
+{id:'platforms',name:'Пройти платформ',target:30,icon:'🟦'},
+{id:'springs',name:'Монет на пружинах',target:10,icon:'⬆'},
+{id:'score',name:'Достичь счёта',target:150,icon:'🏆'},
+{id:'games',name:'Сыграть игр',target:5,icon:'🎮'},
+{id:'monsters',name:'Убить монстриков',target:3,icon:'👾'}
+];
+const ADMIN_NICK='Yospel';
+let playerData={record:0,games:0,skin:'gold',nick:'Игрок',coins:0,bpLevel:1,quests:[],questsResetTime:0,bpProgress:{},monstersKilled:0,isFirstLaunch:true,nickLocked:false,unlockedSkins:['gold'],usedCodes:[],announcements:[]};
+
+function loadProfile(){
+try{const s=localStorage.getItem('yospelJumpProfile');if(s){const p=JSON.parse(s);playerData={...playerData,...p};playerData.coins=Math.min(playerData.coins||0,99999);playerData.unlockedSkins=p.unlockedSkins||['gold'];playerData.usedCodes=p.usedCodes||[];playerData.announcements=p.announcements||[];}}catch(e){}
+if(playerData.bpLevel>=50&&!playerData.unlockedSkins.includes('orange'))playerData.unlockedSkins.push('orange');
+if(!SKINS.some(s=>s.id===playerData.skin))playerData.skin='gold';
+if(!playerData.unlockedSkins.includes(playerData.skin))playerData.skin='gold';
+checkQuestsReset();updateUI();updateTopList();saveProfile();
+}
+function saveProfile(){try{localStorage.setItem('yospelJumpProfile',JSON.stringify(playerData));}catch(e){}}
+function checkQuestsReset(){
+const now=Date.now();
+if(playerData.quests.length===0||now-playerData.questsResetTime>20*60*1000){
+const shuffled=[...QUEST_TYPES].sort(()=>Math.random()-0.5);
+playerData.quests=shuffled.slice(0,5).map(q=>({...q,progress:0,done:false}));
+playerData.questsResetTime=now;playerData.bpProgress={};saveProfile();
+}}
+function updateBPProgress(type,amount=1){
+if(!playerData.bpProgress)playerData.bpProgress={};
+if(!playerData.bpProgress[type])playerData.bpProgress[type]=0;
+playerData.bpProgress[type]+=amount;let allDone=true;
+for(let q of playerData.quests){if(q.done)continue;const p=playerData.bpProgress[q.id]||0;q.progress=Math.min(p,q.target);if(q.progress>=q.target)q.done=true;if(!q.done)allDone=false;}
+if(allDone&&playerData.quests.every(q=>q.done)){
+playerData.bpLevel++;
+if(playerData.bpLevel===50&&!playerData.unlockedSkins.includes('orange'))playerData.unlockedSkins.push('orange');
+if(playerData.bpLevel!==50)playerData.coins+=50+(playerData.bpLevel-1)*10;
+if(playerData.coins>99999)playerData.coins=99999;
+const shuffled=[...QUEST_TYPES].sort(()=>Math.random()-0.5);
+playerData.quests=shuffled.slice(0,5).map(q=>({...q,progress:0,done:false}));
+playerData.questsResetTime=Date.now();playerData.bpProgress={};saveProfile();updateUI();updateTopList();
+}
+saveProfile();
+}
+function getTopPlayers(){try{const d=localStorage.getItem('yospelTopPlayers');return d?JSON.parse(d):[];}catch(e){return[];}}
+function saveTopPlayers(p){try{localStorage.setItem('yospelTopPlayers',JSON.stringify(p));}catch(e){}}
+function updateTopList(){
+let p=getTopPlayers();const e=p.find(x=>x.nick===playerData.nick);
+if(!e&&playerData.nick&&playerData.record>0)p.push({nick:playerData.nick,record:playerData.record});
+else if(e&&playerData.record>e.record)e.record=playerData.record;
+p.sort((a,b)=>b.record-a.record);const top5=p.slice(0,5);saveTopPlayers(top5);
+const list=document.getElementById('topList');list.innerHTML='';
+if(!top5||top5.length===0){list.innerHTML='<div class="top-empty">Пока нет игроков 😢</div>';return;}
+const medals=['🥇','🥈','🥉'],cls=['gold','silver','bronze'];
+top5.forEach((x,i)=>{const el=document.createElement('div');el.className='top-item';
+let ph=`<span class="place">${i+1}</span>`;if(i<3)ph=`<span class="place ${cls[i]}">${medals[i]}</span>`;
+const isAdmin=x.nick===ADMIN_NICK;
+el.innerHTML=ph+`<div class="info"><div class="name">${x.nick||'Игрок'}${isAdmin?' 👑':''}</div><div class="score">🏆 <span>${x.record||0}</span></div></div>`;
+list.appendChild(el);});
+}
+function updateUI(){
+document.getElementById('profileRecord').textContent=playerData.record;
+document.getElementById('profileCoins').textContent=playerData.coins;
+document.getElementById('profileGames').textContent=playerData.games;
+document.getElementById('profileMonsters').textContent=playerData.monstersKilled||0;
+document.getElementById('profileNick').textContent=playerData.nick;
+document.getElementById('profileBpLevel').textContent=playerData.bpLevel;
+const at=document.getElementById('adminTag'),ab=document.getElementById('adminBtn');
+if(playerData.nick===ADMIN_NICK){ab.style.display='block';at.style.display='inline';}
+else{ab.style.display='none';at.style.display='none';}
+// Обновляем объявление в лобби
+const announceBox=document.getElementById('announceBox');
+if(playerData.announcements && playerData.announcements.length>0){
+const last=playerData.announcements[playerData.announcements.length-1];
+announceBox.textContent='📢 '+last.text;
+announceBox.className='announce-box';
+}else{
+announceBox.textContent='📢 Нет новых объявлений';
+announceBox.className='announce-box empty';
+}
+renderSkins();renderBP();renderCodesList();
+}
+function renderSkins(){
+const list=document.getElementById('skinList');list.innerHTML='';
+SKINS.forEach(skin=>{
+const isActive=playerData.skin===skin.id;
+const isUnlocked=playerData.unlockedSkins.includes(skin.id);
+const canBuy=!isUnlocked&&playerData.coins>=skin.price&&skin.price>0;
+const isOrange=skin.id==='orange';
+const el=document.createElement('div');el.className='skin-item'+(isActive?' active':'')+(!isUnlocked?' locked':'');
+let desc=isUnlocked?'✅ Открыт':'🔒 Закрыт';if(canBuy)desc='🟢 '+skin.price;if(isOrange&&playerData.bpLevel>=50)desc='🎁 BP 50 уровень';
+el.innerHTML='<div class="color-box">'+skin.emoji+'</div><div class="info"><div class="name">'+skin.name+'</div><div class="desc">'+desc+'</div></div><div class="status">'+(isActive?'✓':isUnlocked?'○':canBuy?'🛒':'🔒')+'</div>';
+el.onclick=function(){
+if(isActive)return;
+if(isUnlocked){playerData.skin=skin.id;saveProfile();updateUI();if(gameStarted)player.skin=skin.id;}
+else if(canBuy&&confirm('Купить "'+skin.name+'" за '+skin.price+' монет?')){
+playerData.coins-=skin.price;playerData.unlockedSkins.push(skin.id);playerData.skin=skin.id;saveProfile();updateUI();if(gameStarted)player.skin=skin.id;
+}else{if(isOrange&&playerData.bpLevel<50)alert('🍊 Открывается на 50 уровне Battle Pass!');else alert('🔒 Этот скин пока закрыт!');}
+};
+list.appendChild(el);});
+}
+function renderBP(){
+document.getElementById('bpLevel').textContent=playerData.bpLevel;
+const now=Date.now(),rem=Math.max(0,20*60*1000-(now-playerData.questsResetTime));
+document.getElementById('bpTimer').textContent=String(Math.floor(rem/60000)).padStart(2,'0')+':'+String(Math.floor((rem%60000)/1000)).padStart(2,'0');
+const list=document.getElementById('questList');list.innerHTML='';
+for(let q of playerData.quests){const el=document.createElement('div');el.className='quest-item'+(q.done?' done':'');el.innerHTML='<div class="info"><div class="name">'+q.icon+' '+q.name+'</div><div class="progress">'+q.progress+'/'+q.target+'</div></div><div class="status">'+(q.done?'✅':'⏳')+'</div>';list.appendChild(el);}
+const r=document.getElementById('bpReward');
+if(playerData.bpLevel>=50)r.innerHTML='🎁 <span>🍊 Скин "Апельсин" получен!</span>';
+else r.innerHTML='🎁 <span>'+(50+(playerData.bpLevel-1)*10)+' монет</span>';
+}
+function getSkinEmoji(id){const s=SKINS.find(x=>x.id===id);return s?s.emoji:'🟡';}
+
+// ====== СИСТЕМА КОДОВ ======
+function renderCodesList(){
+const list=document.getElementById('codeList');list.innerHTML='';
+if(playerData.usedCodes.length===0){list.innerHTML='<div style="color:rgba(255,255,255,0.1);font-size:11px;text-align:center;">Использованных кодов нет</div>';return;}
+playerData.usedCodes.forEach(code=>{
+const el=document.createElement('div');el.className='code-item';
+el.innerHTML='<span>'+code+'</span><span class="used">✅</span>';
+list.appendChild(el);});
+}
+
+function activateCode(code){
+const result=document.getElementById('codeResult');
+const normalized=code.toUpperCase().trim();
+if(!normalized){result.textContent='❌ Введите код!';result.className='code-result error';return;}
+if(playerData.usedCodes.includes(normalized)){result.textContent='❌ Этот код уже использован!';result.className='code-result error';return;}
+const codeData=getCodeData(normalized);
+if(!codeData){result.textContent='❌ Код не найден!';result.className='code-result error';return;}
+if(codeData.used>=codeData.limit){result.textContent='❌ Код больше не активен (лимит исчерпан)!';result.className='code-result error';return;}
+// Разбираем код: НАЗВАНИЕ-ТИП-ЗНАЧЕНИЕ
+const parts=normalized.split('-');
+if(parts.length<3){result.textContent='❌ Неверный формат кода!';result.className='code-result error';return;}
+const type=parts[parts.length-2];
+const value=parts[parts.length-1];
+if(type==='COINS'){
+const amt=parseInt(value);
+if(isNaN(amt)||amt<=0){result.textContent='❌ Неверное количество монет!';result.className='code-result error';return;}
+playerData.coins+=amt;if(playerData.coins>99999)playerData.coins=99999;
+playerData.usedCodes.push(normalized);codeData.used++;saveCodeData(codeData);saveProfile();updateUI();
+result.textContent='✅ Получено '+amt+' монет! (осталось активаций: '+(codeData.limit-codeData.used)+')';result.className='code-result success';
+}else if(type==='SKIN'){
+const skin=SKINS.find(s=>s.id===value.toLowerCase()||s.name.toLowerCase()===value.toLowerCase()||s.emoji===value);
+if(!skin){result.textContent='❌ Скин "'+value+'" не найден!';result.className='code-result error';return;}
+if(playerData.unlockedSkins.includes(skin.id)){result.textContent='ℹ️ Скин "'+skin.name+'" уже есть!';result.className='code-result info';return;}
+playerData.unlockedSkins.push(skin.id);playerData.skin=skin.id;
+playerData.usedCodes.push(normalized);codeData.used++;saveCodeData(codeData);saveProfile();updateUI();
+result.textContent='✅ Получен скин "'+skin.name+'"! (осталось активаций: '+(codeData.limit-codeData.used)+')';result.className='code-result success';
+}else if(type==='RECORD'){
+const amt=parseInt(value);
+if(isNaN(amt)||amt<=0){result.textContent='❌ Неверное количество!';result.className='code-result error';return;}
+playerData.record=amt;
+playerData.usedCodes.push(normalized);codeData.used++;saveCodeData(codeData);saveProfile();updateUI();updateTopList();
+result.textContent='✅ Получен рекорд '+amt+'! (осталось активаций: '+(codeData.limit-codeData.used)+')';result.className='code-result success';
+}else{
+result.textContent='❌ Неизвестный тип кода! Доступны: COINS, SKIN, RECORD';result.className='code-result error';
+}
+document.getElementById('codeInput').value='';
+renderCodesList();
+}
+
+function getCodesDB(){
+try{const d=localStorage.getItem('yospelCodesDB');return d?JSON.parse(d):{};}catch(e){return{};}
+}
+function saveCodesDB(db){try{localStorage.setItem('yospelCodesDB',JSON.stringify(db));}catch(e){}}
+function getCodeData(code){
+const db=getCodesDB();return db[code]||null;
+}
+function saveCodeData(data){
+const db=getCodesDB();db[data.code]=data;saveCodesDB(db);
+}
+function createCode(code,limit){
+const db=getCodesDB();
+if(db[code]){return false;}
+db[code]={code:code,limit:limit,used:0};
+saveCodesDB(db);
+return true;
+}
+
+// ====== АДМИН ======
+function adminLog(msg,type='info'){const log=document.getElementById('adminLog');const e=document.createElement('div');e.className=type;e.textContent=msg;log.appendChild(e);log.scrollTop=log.scrollHeight;}
+
+function handleAdminCommand(type,input){
+if(playerData.nick!==ADMIN_NICK){adminLog('⛔ Доступ запрещён!','error');return;}
+if(type==='announce'){
+if(!input.trim()){adminLog('❌ Введи текст объявления!','error');return;}
+if(!playerData.announcements)playerData.announcements=[];
+playerData.announcements.push({text:input.trim(),date:new Date().toLocaleString(),author:playerData.nick});
+saveProfile();updateUI();
+adminLog('📢 Объявление отправлено!','announce');
+adminLog('📢 "'+input.trim()+'"','announce');
+return;
+}
+const m=input.match(/@(\S+)/);
+if(type==='skin'){
+if(!m){adminLog('❌ Используй @ник','error');return;}const nick=m[1];
+const skinName=input.replace(/@\S+\s*/,'').trim();
+const skin=SKINS.find(s=>s.name===skinName||s.emoji===skinName||s.id===skinName);
+if(!skin){adminLog('❌ Скин "'+skinName+'" не найден!','error');return;}
+if(nick===playerData.nick){if(!playerData.unlockedSkins.includes(skin.id)){playerData.unlockedSkins.push(skin.id);saveProfile();updateUI();}adminLog('✅ Выдал скин "'+skin.name+'" себе!','success');}
+else adminLog('ℹ️ Скины только себе.','info');
+}else if(type==='coins'){
+if(!m){adminLog('❌ Используй @ник','error');return;}const nick=m[1];
+const amt=parseInt(input.replace(/@\S+\s*/,'').trim());
+if(isNaN(amt)||amt<=0){adminLog('❌ Укажи число!','error');return;}
+if(nick===playerData.nick){playerData.coins+=amt;if(playerData.coins>99999)playerData.coins=99999;saveProfile();updateUI();adminLog('✅ Добавил '+amt+' монет','success');}
+else adminLog('ℹ️ Монеты только себе.','info');
+}else if(type==='record'){
+if(!m){adminLog('❌ Используй @ник','error');return;}const nick=m[1];
+const amt=parseInt(input.replace(/@\S+\s*/,'').trim());
+if(isNaN(amt)||amt<=0){adminLog('❌ Укажи число!','error');return;}
+if(nick===playerData.nick){playerData.record=amt;saveProfile();updateUI();updateTopList();adminLog('✅ Рекорд '+amt,'success');}
+else{let p=getTopPlayers();const idx=p.findIndex(x=>x.nick===nick);if(idx!==-1)p[idx].record=amt;else p.push({nick,record:amt});p.sort((a,b)=>b.record-a.record);saveTopPlayers(p);updateTopList();adminLog('✅ Рекорд '+amt+' игроку '+nick,'success');}
+}else if(type==='code'){
+const codeData=input.trim().toUpperCase();
+if(!codeData){adminLog('❌ Введи код! Формат: НАЗВАНИЕ-ТИП-ЗНАЧЕНИЕ-ЛИМИТ','error');return;}
+const parts=codeData.split('-');
+if(parts.length<4){adminLog('❌ Неверный формат! Используй: НАЗВАНИЕ-ТИП-ЗНАЧЕНИЕ-ЛИМИТ','error');return;}
+const codeName=parts.slice(0,parts.length-3).join('-');
+const codeType=parts[parts.length-3];
+const codeVal=parts[parts.length-2];
+const limit=parseInt(parts[parts.length-1]);
+if(!['COINS','SKIN','RECORD'].includes(codeType)){adminLog('❌ Доступны: COINS, SKIN, RECORD','error');return;}
+if(isNaN(limit)||limit<1){adminLog('❌ Лимит должен быть >=1','error');return;}
+const codeStr=codeName+'-'+codeType+'-'+codeVal;
+if(createCode(codeStr,limit)){
+adminLog('✅ Создан код: '+codeStr+' (лимит: '+limit+' активаций)', 'success');
+adminLog('📋 Скопируй: "'+codeStr+'"', 'info');
+}else{
+adminLog('❌ Код "'+codeStr+'" уже существует!','error');
+}
+}
+}
+
+// ====== ИГРА ======
+const W=360,H=600,PS=28,BW=70,BH=14,GRAV=0.4,JF=-12.6,SF=-75,MS=4.5,GAP=48,WC=0.25,SC=0.2,CC=0.3,MC=0.1;
+const player={x:W/2-PS/2,y:400,w:PS,h:PS,vy:0,vx:0,onGround:false,skin:'gold'};
+let boards=[],coins=[],monsters=[],bullets=[],score=0,coinCount=0,gameOver=false,cameraY=0,lastBoardY=550,gameStarted=false,onSpring=false;
+const keys={left:false,right:false};
+function initBoards(){boards=[];coins=[];monsters=[];coinCount=0;boards.push({x:W/2-BW/2,y:500,w:BW,h:BH,type:'normal',broken:false,breakTimer:0,shake:0,isSpring:false,springTimer:0,springBounce:0});lastBoardY=500;for(let i=0;i<12;i++)genBoard();}
+function genBoard(){const newY=lastBoardY-GAP;let newX,att=0;do{newX=Math.random()*(W-BW);att++;}while(att<30&&overlap(newX,newY));const rand=Math.random();let type='normal',isSpring=false;if(rand<SC){isSpring=true;type='spring';}else if(rand<SC+WC)type='wooden';const hasCoin=Math.random()<CC;boards.push({x:newX,y:newY,w:BW,h:BH,type,broken:false,breakTimer:0,shake:0,isSpring,springTimer:0,springBounce:0});if(hasCoin)coins.push({x:newX+BW/2-8,y:newY-20,w:16,h:16,collected:false,onSpring:isSpring});lastBoardY=newY;}
+function overlap(x,y){for(let b of boards)if(Math.abs(b.y-y)<30&&Math.abs(b.x-x)<BW+10)return true;return false;}
+function shoot(){if(!gameStarted||gameOver)return;bullets.push({x:player.x+player.w/2-3,y:player.y-cameraY-5,w:6,h:12,vy:-10,life:150});}
+function generateMonster(){if(Math.random()>MC)return;const x=20+Math.random()*(W-60),y=100+Math.random()*250;monsters.push({x,y,w:30,h:30,speed:0.5+Math.random()*0.8,dir:Math.random()>0.5?1:-1,minX:Math.max(0,x-50),maxX:Math.min(W-30,x+50),alive:true});}
+function update(){
+if(gameOver||!gameStarted)return;
+if(keys.left)player.vx=-MS;else if(keys.right)player.vx=MS;else player.vx*=0.85;
+player.x+=player.vx;player.vy+=GRAV;player.y+=player.vy;
+if(player.onGround){player.vy=JF;player.onGround=false;onSpring=false;}
+player.onGround=false;
+if(Math.random()<0.005)generateMonster();
+for(let b of boards){if(b.broken)continue;if(player.x+player.w>b.x+5&&player.x<b.x+b.w-5&&player.vy>=0&&player.y+player.h>=b.y&&player.y+player.h<=b.y+b.h+5){player.y=b.y-player.h;player.vy=0;player.onGround=true;if(b.isSpring&&!b.broken){player.vy=SF;onSpring=true;b.springTimer=20;b.springBounce=1;b.broken=true;}if(b.type==='wooden'&&!b.broken&&b.breakTimer===0)b.breakTimer=60;break;}}
+for(let m of monsters){if(!m.alive)continue;if(player.x+player.w>m.x+5&&player.x<m.x+m.w-5&&player.y+player.h>m.y&&player.y<m.y+m.h){if(player.vy>0&&player.y+player.h-player.vy<=m.y+5){player.y=m.y-player.h;player.vy=0;player.onGround=true;}else{if(player.vx>0)player.x=m.x-player.w;else if(player.vx<0)player.x=m.x+m.w;player.vx=0;}}m.x+=m.speed*m.dir;if(m.x<=m.minX||m.x>=m.maxX)m.dir*=-1;m.y+=Math.sin(Date.now()/1000+m.x)*0.05;}
+for(let i=bullets.length-1;i>=0;i--){const b=bullets[i];b.y-=10;b.life--;if(b.life<=0||b.y<-20){bullets.splice(i,1);continue;}let hit=false;for(let m of monsters){if(!m.alive)continue;const my=m.y-cameraY;if(b.x+b.w>m.x&&b.x<m.x+m.w&&b.y+b.h>my&&b.y<my+m.h){m.alive=false;hit=true;playerData.monstersKilled=(playerData.monstersKilled||0)+1;updateBPProgress('monsters',1);saveProfile();updateUI();break;}}if(hit)bullets.splice(i,1);}
+for(let c of coins){if(c.collected)continue;if(player.y+player.h>c.y&&player.y<c.y+c.h&&player.x+player.w>c.x&&player.x<c.x+c.w){c.collected=true;coinCount++;playerData.coins++;if(playerData.coins>99999)playerData.coins=99999;updateBPProgress('coins',1);if(c.onSpring)updateBPProgress('springs',1);saveProfile();updateUI();}}
+for(let b of boards){if(b.type==='wooden'&&b.breakTimer>0&&!b.broken){b.breakTimer--;b.shake=Math.random()*3-1.5;if(b.breakTimer===0){b.broken=true;b.shake=0;}}if(b.isSpring&&b.springTimer>0){b.springTimer--;b.springBounce=b.springTimer/20;}}
+if(player.y<cameraY-100)updateBPProgress('platforms',1);
+const pSY=player.y-cameraY;
+if(pSY+player.h>=H){gameOver=true;document.getElementById('finalScore').textContent=score;document.getElementById('finalCoins').textContent=coinCount;updateBPProgress('score',score);updateBPProgress('games',1);updateBPProgress('platforms',Math.floor(score/5));if(score>playerData.record){playerData.record=score;saveProfile();updateUI();updateTopList();}playerData.games++;saveProfile();updateUI();document.getElementById('gameOverMenu').classList.add('show');onSpring=false;return;}
+const target=player.y-H*0.45;if(target<cameraY)cameraY+=(target-cameraY)*(onSpring?0.2:0.08);
+while(lastBoardY>cameraY-100)genBoard();
+boards=boards.filter(b=>b.y>cameraY-200);coins=coins.filter(c=>c.y>cameraY-200&&!c.collected);monsters=monsters.filter(m=>m.y>cameraY-300&&m.alive);
+const ns=Math.floor(Math.abs(cameraY)/40);if(ns>score){score=ns;document.getElementById('scoreDisplay').textContent=score;}document.getElementById('coinDisplay').textContent=coinCount;
+if(player.x<0)player.x=0;if(player.x+player.w>W)player.x=W-player.w;
+}
+function draw(){
+ctx.clearRect(0,0,W,H);ctx.fillStyle='#0f3460';ctx.fillRect(0,0,W,H);
+for(let c of coins){if(c.collected)continue;const dy=c.y-cameraY;if(dy<-20||dy>H+20)continue;ctx.fillStyle='#ffb300';ctx.beginPath();ctx.arc(c.x+8,dy+8,6,0,Math.PI*2);ctx.fill();}
+for(let m of monsters){if(!m.alive)continue;const dy=m.y-cameraY;if(dy<-30||dy>H+30)continue;ctx.font='28px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('👾',m.x+m.w/2,dy+m.h/2);}
+for(let b of boards){const dy=b.y-cameraY;if(dy<-50||dy>H+50)continue;if(b.broken)continue;if(b.type==='normal'){ctx.fillStyle='#29b6f6';ctx.fillRect(b.x,dy,b.w,b.h);}else if(b.type==='wooden'){const sx=b.shake||0,sy=b.shake||0;ctx.fillStyle='#8d6e63';ctx.fillRect(b.x+sx,dy+sy,b.w,b.h);if(b.breakTimer>0){const f=1-b.breakTimer/60;ctx.fillStyle='rgba(255,0,0,'+(0.3+f*0.5)+')';ctx.fillRect(b.x+sx+5,dy+sy+2,(b.w-10)*f,3);}}else if(b.isSpring){const bo=b.springBounce||0;const sy=dy+(1-bo)*8,sw=b.w*(0.7+0.3*bo),sx=b.x+(b.w-sw)/2;ctx.fillStyle='#b71c1c';ctx.fillRect(sx,sy+10,sw,4);ctx.strokeStyle='#ef5350';ctx.lineWidth=2;ctx.beginPath();for(let i=0;i<11;i++){const x=sx+i*(sw/10),y=sy+2+Math.sin(i*Math.PI)*4*(1-bo*0.5);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();ctx.fillStyle='#ef5350';ctx.fillRect(sx+2,sy,sw-4,4);}}
+for(let b of bullets){ctx.fillStyle='#ffb300';ctx.fillRect(b.x,b.y,b.w,b.h);}
+if(gameStarted){const dy=player.y-cameraY;const emoji=getSkinEmoji(player.skin||'gold');ctx.font='28px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(emoji,player.x+player.w/2,dy+player.h/2);}
+}
+function loop(){update();draw();requestAnimationFrame(loop);}
+function startGame(){
+gameStarted=true;gameOver=false;
+document.getElementById('lobby').classList.add('hidden');document.getElementById('gameOverMenu').classList.remove('show');
+document.getElementById('profileMenu').classList.remove('show');document.getElementById('skinsMenu').classList.remove('show');
+document.getElementById('bpMenu').classList.remove('show');document.getElementById('topMenu').classList.remove('show');
+document.getElementById('adminMenu').classList.remove('show');document.getElementById('codesMenu').classList.remove('show');
+document.getElementById('score').classList.add('show');document.getElementById('controls').classList.add('show');
+onSpring=false;bullets=[];coins=[];monsters=[];coinCount=0;
+player.skin=playerData.skin;player.x=W/2-PS/2;player.y=400;player.vy=0;player.vx=0;player.onGround=false;
+cameraY=0;score=0;document.getElementById('scoreDisplay').textContent='0';document.getElementById('coinDisplay').textContent='0';
+initBoards();for(let i=0;i<3;i++)generateMonster();
+}
+function goLobby(){
+gameStarted=false;gameOver=false;
+document.getElementById('gameOverMenu').classList.remove('show');document.getElementById('lobby').classList.remove('hidden');
+document.getElementById('profileMenu').classList.remove('show');document.getElementById('skinsMenu').classList.remove('show');
+document.getElementById('bpMenu').classList.remove('show');document.getElementById('topMenu').classList.remove('show');
+document.getElementById('adminMenu').classList.remove('show');document.getElementById('codesMenu').classList.remove('show');
+document.getElementById('score').classList.remove('show');document.getElementById('controls').classList.remove('show');
+bullets=[];coins=[];monsters=[];coinCount=0;
+player.x=W/2-PS/2;player.y=400;player.vy=0;player.vx=0;player.onGround=false;
+cameraY=0;score=0;document.getElementById('scoreDisplay').textContent='0';document.getElementById('coinDisplay').textContent='0';
+initBoards();updateUI();updateTopList();
+}
+// ====== КНОПКИ ======
+document.getElementById('playBtn').onclick=startGame;
+document.getElementById('replayBtn').onclick=startGame;
+document.getElementById('lobbyBtn').onclick=goLobby;
+document.getElementById('profileBtn').onclick=function(){
+document.getElementById('profileMenu').classList.toggle('show');
+document.getElementById('skinsMenu').classList.remove('show');
+document.getElementById('bpMenu').classList.remove('show');
+document.getElementById('topMenu').classList.remove('show');
+document.getElementById('adminMenu').classList.remove('show');
+document.getElementById('codesMenu').classList.remove('show');
+updateUI();
+};
+document.getElementById('skinsBtn').onclick=function(){
+document.getElementById('skinsMenu').classList.toggle('show');
+document.getElementById('profileMenu').classList.remove('show');
+document.getElementById('bpMenu').classList.remove('show');
+document.getElementById('topMenu').classList.remove('show');
+document.getElementById('adminMenu').classList.remove('show');
+document.getElementById('codesMenu').classList.remove('show');
+renderSkins();
+};
+document.getElementById('bpBtn').onclick=function(){
+document.getElementById('bpMenu').classList.toggle('show');
+document.getElementById('profileMenu').classList.remove('show');
+document.getElementById('skinsMenu').classList.remove('show');
+document.getElementById('topMenu').classList.remove('show');
+document.getElementById('adminMenu').classList.remove('show');
+document.getElementById('codesMenu').classList.remove('show');
+renderBP();
+};
+document.getElementById('topBtn').onclick=function(){
+document.getElementById('topMenu').classList.toggle('show');
+document.getElementById('profileMenu').classList.remove('show');
+document.getElementById('skinsMenu').classList.remove('show');
+document.getElementById('bpMenu').classList.remove('show');
+document.getElementById('adminMenu').classList.remove('show');
+document.getElementById('codesMenu').classList.remove('show');
+updateTopList();
+};
+document.getElementById('adminBtn').onclick=function(){
+document.getElementById('adminMenu').classList.toggle('show');
+document.getElementById('profileMenu').classList.remove('show');
+document.getElementById('skinsMenu').classList.remove('show');
+document.getElementById('bpMenu').classList.remove('show');
+document.getElementById('topMenu').classList.remove('show');
+document.getElementById('codesMenu').classList.remove('show');
+if(document.getElementById('adminMenu').classList.contains('show'))document.getElementById('adminLog').innerHTML='🛠️ Админ-панель готова!';
+};
+document.getElementById('codesBtn').onclick=function(){
+document.getElementById('codesMenu').classList.toggle('show');
+document.getElementById('profileMenu').classList.remove('show');
+document.getElementById('skinsMenu').classList.remove('show');
+document.getElementById('bpMenu').classList.remove('show');
+document.getElementById('topMenu').classList.remove('show');
+document.getElementById('adminMenu').classList.remove('show');
+renderCodesList();
+document.getElementById('codeResult').textContent='Введите код и нажмите активировать';
+document.getElementById('codeResult').className='code-result';
+document.getElementById('codeInput').value='';
+};
+document.querySelectorAll('.close-btn').forEach(function(b){b.onclick=function(){this.parentElement.classList.remove('show');};});
+document.getElementById('codeActivateBtn').onclick=function(){
+activateCode(document.getElementById('codeInput').value);
+};
+document.getElementById('codeInput').addEventListener('keydown',function(e){
+if(e.key==='Enter')activateCode(this.value);
+});
+document.getElementById('adminSkinBtn').onclick=function(){handleAdminCommand('skin',document.getElementById('adminSkinInput').value);document.getElementById('adminSkinInput').value='';};
+document.getElementById('adminCoinsBtn').onclick=function(){handleAdminCommand('coins',document.getElementById('adminCoinsInput').value);document.getElementById('adminCoinsInput').value='';};
+document.getElementById('adminRecordBtn').onclick=function(){handleAdminCommand('record',document.getElementById('adminRecordInput').value);document.getElementById('adminRecordInput').value='';};
+document.getElementById('adminCodeBtn').onclick=function(){handleAdminCommand('code',document.getElementById('adminCodeInput').value);document.getElementById('adminCodeInput').value='';};
+document.getElementById('adminAnnounceBtn').onclick=function(){handleAdminCommand('announce',document.getElementById('adminAnnounceInput').value);document.getElementById('adminAnnounceInput').value='';};
+
+// ====== КНОПКИ ВЛЕВО/ВПРАВО ======
+document.getElementById('btnLeft').addEventListener('touchstart',function(e){e.preventDefault();if(!gameStarted)return;if(gameOver){startGame();return;}keys.left=true;},{passive:false});
+document.getElementById('btnLeft').addEventListener('touchend',function(e){e.preventDefault();keys.left=false;},{passive:false});
+document.getElementById('btnLeft').addEventListener('touchcancel',function(){keys.left=false;});
+document.getElementById('btnLeft').addEventListener('mousedown',function(e){e.preventDefault();if(!gameStarted)return;if(gameOver){startGame();return;}keys.left=true;});
+document.getElementById('btnLeft').addEventListener('mouseup',function(e){e.preventDefault();keys.left=false;});
+document.getElementById('btnLeft').addEventListener('mouseleave',function(){keys.left=false;});
+document.getElementById('btnRight').addEventListener('touchstart',function(e){e.preventDefault();if(!gameStarted)return;if(gameOver){startGame();return;}keys.right=true;},{passive:false});
+document.getElementById('btnRight').addEventListener('touchend',function(e){e.preventDefault();keys.right=false;},{passive:false});
+document.getElementById('btnRight').addEventListener('touchcancel',function(){keys.right=false;});
+document.getElementById('btnRight').addEventListener('mousedown',function(e){e.preventDefault();if(!gameStarted)return;if(gameOver){startGame();return;}keys.right=true;});
+document.getElementById('btnRight').addEventListener('mouseup',function(e){e.preventDefault();keys.right=false;});
+document.getElementById('btnRight').addEventListener('mouseleave',function(){keys.right=false;});
+
+// ====== КАНВАС ======
+canvas.addEventListener('click',function(){if(!gameStarted)return;if(gameOver){startGame();return;}shoot();});
+canvas.addEventListener('touchstart',function(e){e.preventDefault();if(!gameStarted)return;if(gameOver){startGame();return;}shoot();},{passive:false});
+
+// ====== КЛАВИШИ ======
+document.addEventListener('keydown',function(e){
+if(e.key==='ArrowLeft'||e.key==='a')keys.left=true;
+if(e.key==='ArrowRight'||e.key==='d')keys.right=true;
+if(e.key===' '){e.preventDefault();if(gameOver&&gameStarted)startGame();else if(gameStarted)shoot();}
+if(e.key==='Escape'){document.querySelectorAll('.show').forEach(function(el){el.classList.remove('show');});}
+});
+document.addEventListener('keyup',function(e){
+if(e.key==='ArrowLeft'||e.key==='a')keys.left=false;
+if(e.key==='ArrowRight'||e.key==='d')keys.right=false;
+});
+
+// ====== ЗАПУСК ======
+function showNickSetup(){
+const nick=prompt('👋 Добро пожаловать в Yospel Jump!\n\nВведи свой ник (изменить потом нельзя):','Игрок');
+if(nick&&nick.trim().length>0){const n=nick.trim();const taken=getTopPlayers().some(p=>p.nick===n);if(taken){alert('❌ Ник "'+n+'" уже занят!');showNickSetup();return;}
+playerData.nick=n;playerData.isFirstLaunch=false;playerData.nickLocked=true;
+if(playerData.nick===ADMIN_NICK)alert('👑 Добро пожаловать, Админ Yospel!');saveProfile();updateUI();updateTopList();
+}else showNickSetup();
+}
+loadProfile();
+if(playerData.isFirstLaunch||!playerData.nick||playerData.nick==='Игрок')setTimeout(showNickSetup,300);
+player.skin=playerData.skin;initBoards();loop();
+setInterval(function(){
+if(document.getElementById('bpMenu').classList.contains('show'))renderBP();
+checkQuestsReset();
+},1000);
+</script>
+</body>
+</html>
